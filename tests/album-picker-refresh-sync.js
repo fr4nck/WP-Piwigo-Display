@@ -250,4 +250,37 @@ const other = focus.getActive();
 focus.requests[1].finish({ success: false, data: { message: 'Piwigo 502' } });
 assert.equal(focus.getActive(), other, 'A late AJAX error must never steal focus from another field.');
 
+
+const privacyFixture = fixture();
+privacyFixture.button.trigger('click');
+privacyFixture.requests[0].finish({ success: true, data: { albums: [
+    { id: 501, name: 'Public', depth: 0, serviceAccount: true, privacyStatus: 'public' },
+    { id: 502, name: 'Privé', depth: 0, serviceAccount: true, privacyStatus: 'private' },
+    { id: 503, name: 'Indéterminé', depth: 0, serviceAccount: true, privacyStatus: 'unknown' },
+    { id: 504, name: 'Ancien payload', depth: 0, serviceAccount: true }
+] } });
+function confirmFor(id) {
+    const row = privacyFixture.picker.find('.wpd-album-row').nodes.find(node =>
+        String(node.attrs.id).endsWith('-album-' + id));
+    assert.ok(row, 'Expected album row #' + id);
+    const button = row.find('.wpd-album-confirm');
+    assert.equal(button.length, 1);
+    button.trigger('click');
+    return row;
+}
+const privateRow = confirmFor(502);
+assert.equal(privacyFixture.inputNode.value, '', 'Private first click must not write an ID.');
+assert.deepEqual(privacyFixture.events, [], 'Private first click must not dispatch editor events.');
+privateRow.find('.wpd-album-private-cancel').trigger('click');
+assert.equal(privacyFixture.inputNode.value, '', 'Cancel must leave the field untouched.');
+confirmFor(502).find('.wpd-album-private-accept').trigger('click');
+assert.equal(privacyFixture.inputNode.value, '502', 'Consent must allow the private album.');
+assert.deepEqual(privacyFixture.events.slice(-2), ['input', 'change']);
+confirmFor(503);
+assert.equal(privacyFixture.inputNode.value, '502', 'Unknown visibility must not alter selection.');
+confirmFor(504);
+assert.equal(privacyFixture.inputNode.value, '502', 'Missing status must be treated as unknown.');
+confirmFor(501);
+assert.equal(privacyFixture.inputNode.value, '501', 'Public albums need no extra confirmation.');
+
 console.log('Sélecteur : validation native, actualisation et réponses concurrentes : PASS.');

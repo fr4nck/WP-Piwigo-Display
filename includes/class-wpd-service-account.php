@@ -346,6 +346,11 @@ final class WPD_Service_Account {
 			);
 		}
 
+		// Only the unauthenticated catalogue establishes public visibility.
+		// The service session is never reused for this query.
+		$public_categories = ( new WPD_Api( $url ) )->get_all_categories();
+		$album_privacy     = self::classify_album_privacy( $categories, $public_categories );
+
 		$names = array();
 		foreach ( $categories as $category ) {
 			$id = absint( $category['id'] ?? 0 );
@@ -378,6 +383,7 @@ final class WPD_Service_Account {
 				'depth'          => max( 0, count( $path_ids ) - 1 ),
 				'images'         => absint( $category['nb_images'] ?? $category['total_nb_images'] ?? 0 ),
 				'serviceAccount' => true,
+				'privacyStatus'  => $album_privacy[ $id ] ?? 'unknown',
 			);
 		}
 
@@ -388,6 +394,45 @@ final class WPD_Service_Account {
 				'serviceAccount' => true,
 			)
 		);
+	}
+
+	/**
+	 * Classifies service-account albums using the unauthenticated catalogue.
+	 *
+	 * A failed anonymous lookup never implies public visibility. This is a
+	 * visual selection warning, not a change to Piwigo access permissions.
+	 *
+	 * @param array<int, array<string, mixed>> $service_categories Service-visible categories.
+	 * @param mixed                            $public_categories Anonymous categories or WP_Error.
+	 * @return array<int, string> Privacy status indexed by album ID.
+	 */
+	private static function classify_album_privacy( array $service_categories, $public_categories ): array {
+		$public_ids = array();
+		if ( is_array( $public_categories ) ) {
+			foreach ( $public_categories as $category ) {
+				if ( ! is_array( $category ) ) {
+					continue;
+				}
+				$id = absint( $category['id'] ?? 0 );
+				if ( 0 < $id ) {
+					$public_ids[ $id ] = true;
+				}
+			}
+		}
+
+		$privacy = array();
+		foreach ( $service_categories as $category ) {
+			if ( ! is_array( $category ) ) {
+				continue;
+			}
+			$id = absint( $category['id'] ?? 0 );
+			if ( 0 >= $id ) {
+				continue;
+			}
+			$privacy[ $id ] = ! is_array( $public_categories ) ? 'unknown' : ( isset( $public_ids[ $id ] ) ? 'public' : 'private' );
+		}
+
+		return $privacy;
 	}
 
 	/**

@@ -10,6 +10,12 @@
         return (window.WPDAlbumPickerConfig && WPDAlbumPickerConfig.labels) || {};
     }
 
+    function privacyStatus(album) {
+        if (!album || album.serviceAccount !== true) return 'public';
+        return album.privacyStatus === 'public' || album.privacyStatus === 'private'
+            ? album.privacyStatus : 'unknown';
+    }
+
     function formatError(error, status) {
         if (typeof error === 'string' && error.trim()) return error;
         var response = error && error.responseJSON;
@@ -217,12 +223,39 @@
                     }
                 });
 
-                var $meta = $('<span class="wpd-album-option-meta"></span>').text('#' + album.id + (album.images ? ' · ' + album.images : ''));
+                var privacy = privacyStatus(album);
+                var privacyText = privacy === 'private' ? ' · ' + (l.privateLabel || 'Privé') :
+                    privacy === 'unknown' ? ' · ' + (l.unknownLabel || 'Visibilité inconnue') : '';
+                var $meta = $('<span class="wpd-album-option-meta"></span>')
+                    .text('#' + album.id + (album.images ? ' · ' + album.images : '') + privacyText);
                 var $confirm = $('<button type="button" class="button button-small wpd-album-confirm"></button>')
                     .attr('aria-label', (l.choose || 'Choisir cet album') + ' : ' + album.name)
                     .text(l.validate || 'Valider');
+                var warningShown = false;
                 $confirm.on('click', function () {
-                    confirmAlbum(album);
+                    if (privacy === 'public') {
+                        confirmAlbum(album);
+                        return;
+                    }
+                    if (warningShown) return;
+                    warningShown = true;
+
+                    var $warning = $('<div class="wpd-album-private-warning" role="alert"></div>')
+                        .append($('<p></p>').text(privacy === 'private'
+                            ? (l.privateWarning || 'Cet album privé peut rendre ses images visibles sur une page publique. Confirmer ?')
+                            : (l.unknownWarning || 'Confidentialité non vérifiable : sélection bloquée. Saisissez explicitement un ID pour continuer.')));
+                    if (privacy === 'private') {
+                        var $accept = $('<button type="button" class="button button-primary wpd-album-private-accept"></button>')
+                            .text(l.privateConfirm || 'Confirmer la sélection de cet album privé');
+                        $accept.on('click', function () {
+                            if (!$picker.attr('hidden')) confirmAlbum(album);
+                        });
+                        var $cancel = $('<button type="button" class="button wpd-album-private-cancel"></button>')
+                            .text(l.cancelPrivate || 'Annuler');
+                        $cancel.on('click', function () { draw($search.val(), id); });
+                        $warning.append($accept, $cancel);
+                    }
+                    $row.append($warning);
                 });
 
                 $row.append($toggle, $name, $meta, $confirm);

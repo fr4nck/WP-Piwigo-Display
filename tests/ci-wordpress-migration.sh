@@ -7,7 +7,7 @@ umask 077
 : "${WP_CLI_PHAR:?WP-CLI required}"
 : "${WPQA_PKG_DIR:?Packages required}"
 : "${WPQA_VERSION:?Candidate version required}"
-[[ "$WPQA_VERSION" == "3.1.0-rc.3" ]] || exit 2
+[[ "$WPQA_VERSION" == "3.1.0-rc.4" ]] || exit 2
 [[ -f "$WP_CLI_PHAR" && -d "$WPQA_PKG_DIR" ]] || exit 2
 
 GH_ZIP="$WPQA_PKG_DIR/piwigo-display-${WPQA_VERSION}.zip"
@@ -20,6 +20,7 @@ WP_ROOT="$WORK/wordpress"
 mkdir -p "$WP_ROOT"
 OLD="$WORK/piwigo-display-3.0.0.zip"
 BASE301="$WORK/piwigo-display-3.0.1.zip"
+BASE302="$WORK/piwigo-display-3.0.2.zip"
 echo "WRITE_ROOT=$WORK"
 echo "WP_VERSION=$WP_VERSION; production data=NONE"
 curl --fail --location --silent --show-error \
@@ -28,6 +29,8 @@ curl --fail --location --silent --show-error \
 echo "50681266437068e425d6504b8f7c7e4d2517403003673f49c8a30b4df28d08c5  $OLD" | sha256sum --check
 curl --fail --location --silent --show-error https://github.com/fr4nck/WP-Piwigo-Display/releases/download/v3.0.1/piwigo-display-3.0.1.zip -o "$BASE301"
 echo "20faab8e598299a7db5d3ace1622f3b8f7c464c27b0ce16778ab93e7c1e59ed4  $BASE301" | sha256sum --check
+curl --fail --location --silent --show-error https://github.com/fr4nck/WP-Piwigo-Display/releases/download/v3.0.2/piwigo-display-3.0.2.zip -o "$BASE302"
+echo "c23d6c738a13c8d26b57aa59d4210b088221c02ce478787976283475bc7ea170  $BASE302" | sha256sum --check
 
 wpqa() { php "$WP_CLI_PHAR" --path="$WP_ROOT" --allow-root "$@"; }
 fail() { echo "WP_MIGRATION_FAIL: $*" >&2; exit 1; }
@@ -70,6 +73,16 @@ assert_content "published GitHub 3.0.1"
 assert_identity "published GitHub 3.0.1"
 echo "WP_MIGRATION_STAGE=published_3_0_1_pass"
 
+# Continue through the actually published stable 3.0.2, preserving the
+# original configuration, posts, blocks and service-account settings.
+wpqa plugin install "$BASE302" --force
+[[ "$(wpqa plugin get wp-piwigo-display --field=version)" == "3.0.2" ]] || fail "Published 3.0.2 baseline version"
+wpqa plugin is-active wp-piwigo-display || fail "3.0.2 baseline disabled"
+assert_options "published GitHub 3.0.2"
+assert_content "published GitHub 3.0.2"
+assert_identity "published GitHub 3.0.2"
+echo "WP_MIGRATION_STAGE=published_3_0_2_pass"
+
 # Upgrade in place to the new 3.1.0 candidate.
 wpqa plugin install "$GH_ZIP" --force
 [[ "$(wpqa plugin get wp-piwigo-display --field=version)" == "$WPQA_VERSION" ]] || fail "Candidate upgrade version"
@@ -79,14 +92,14 @@ assert_content "candidate 3.1.0"
 assert_identity "candidate 3.1.0"
 echo "WP_MIGRATION_STAGE=candidate_3_1_0_pass"
 
-# Exercise a real rollback to the published stable 3.0.1 ZIP.
-wpqa plugin install "$BASE301" --force
-[[ "$(wpqa plugin get wp-piwigo-display --field=version)" == "3.0.1" ]] || fail "Rollback version"
+# Exercise a real rollback to the published stable 3.0.2 ZIP.
+wpqa plugin install "$BASE302" --force
+[[ "$(wpqa plugin get wp-piwigo-display --field=version)" == "3.0.2" ]] || fail "Rollback version"
 wpqa plugin is-active wp-piwigo-display || fail "Rollback deactivated plugin"
-assert_options "rollback to published 3.0.1"
-assert_content "rollback to published 3.0.1"
-assert_identity "rollback to published 3.0.1"
-echo "WP_MIGRATION_STAGE=rollback_to_published_3_0_1_pass"
+assert_options "rollback to published 3.0.2"
+assert_content "rollback to published 3.0.2"
+assert_identity "rollback to published 3.0.2"
+echo "WP_MIGRATION_STAGE=rollback_to_published_3_0_2_pass"
 
 # Reinstall the candidate before testing coexistence and final uninstall.
 wpqa plugin install "$GH_ZIP" --force
@@ -95,7 +108,7 @@ assert_options "candidate resumed"
 assert_content "candidate resumed"
 assert_identity "candidate resumed"
 echo "WP_MIGRATION_STAGE=candidate_resumed_pass"
-echo "WP_MIGRATION_MASKS=PASS preserved across published 3.0.1, GitHub and WordPress.org rollback"
+echo "WP_MIGRATION_MASKS=PASS preserved across published 3.0.1, stable 3.0.2, GitHub and WordPress.org rollback"
 
 wpqa plugin install "$ORG_ZIP"
 if wpqa plugin activate display4piwigo; then fail "Dual activation allowed"; fi

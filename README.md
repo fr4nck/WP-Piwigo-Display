@@ -8,17 +8,17 @@ Plugin WordPress pour construire et afficher des galeries Piwigo directement dan
 
 ## État du projet
 
-**Dernière version stable publiée : 3.0.1 (13 novembre 2026).**
+**Dernière version stable publiée : 3.0.2 (23 novembre 2026).**
 
 La dernière version stable disponible dans les releases GitHub avant la V3 est **1.10.0** (15 juillet 2026). La branche de développement **2.0.0 n’a jamais été distribuée comme release publique** : ses travaux ont été repris et consolidés dans la V3.
 
 La 3.0.0 est la première version stable de la V3, publiée le 10 novembre 2026. Les candidates 3.0.0-rc.1 à 3.0.0-rc.4 étaient des versions de test ; la 3.0.0-rc.4 n’a jamais été publiée.
 
-La [3.0.1](https://github.com/fr4nck/WP-Piwigo-Display/releases/tag/v3.0.1) corrige le sélecteur d'albums et sécurise la migration. **3.1.0-rc.3 est une candidate non publiée, en cours de qualification ; la dernière préversion GitHub publiée est 3.1.0-rc.2 et la stable reste 3.0.1** : navigation Piwigo, Justified, Collage, formes, SVG, texte-photo et polices locales. Voir [migration 3.0.1 → 3.1.0](docs/MIGRATION-3.1.0.md).
+La [3.0.2](https://github.com/fr4nck/WP-Piwigo-Display/releases/tag/v3.0.2) est la dernière stable. La [3.1.0-rc.3](https://github.com/fr4nck/WP-Piwigo-Display/releases/tag/v3.1.0-rc.3) est la dernière préversion publiée, avec navigation Piwigo, Justified, Collage, formes, SVG, texte-photo et polices locales. **3.1.0-rc.4 est un candidat non publié**, ajoutant la confirmation PRIV-02 sur les albums privés. Voir [migration 3.0.1 → 3.1.0](docs/MIGRATION-3.1.0.md).
 
 ## Distribution
 
-- [Télécharger la version stable 3.0.1](https://github.com/fr4nck/WP-Piwigo-Display/releases/tag/v3.0.1) : le ZIP s'installe depuis l'administration WordPress.
+- [Télécharger la version stable 3.0.2](https://github.com/fr4nck/WP-Piwigo-Display/releases/tag/v3.0.2) : le ZIP s'installe depuis l'administration WordPress.
 - Le référencement sur WordPress.org est **en préparation** ; l'extension n'y est pas encore disponible. Une publication GitHub ne déclenche pas les mises à jour automatiques du répertoire WordPress.org.
 - La préparation de la soumission et des visuels est décrite dans [Distribution WordPress.org](docs/WORDPRESS-ORG.md).
 - Ne jamais remplacer les tags et ZIP publics `v3.0.0` et `v3.0.1`.

@@ -32,10 +32,12 @@ $assert( isset( $constant_match[1] ), 'La constante WPD_VERSION doit être déte
 $assert( $header_match[1] === $constant_match[1], 'L’en-tête du plugin et WPD_VERSION doivent être identiques.' );
 $assert( ( $metadata['version'] ?? '' ) === $header_match[1], 'La version du bloc Gutenberg doit correspondre au plugin.' );
 $assert( ( $asset['version'] ?? '' ) === $header_match[1], 'La version des scripts Gutenberg doit invalider le cache lors de la 3.1.0.' );
-$assert( '3.1.0-rc.3' === $header_match[1], 'La préversion doit être identifiée comme 3.1.0-rc.3.' );
-$assert( false !== strpos( (string) $wporg_readme, 'Stable tag: 3.1.0-rc.3' ), 'Le readme WordPress doit annoncer la version candidate correcte.' );
+$assert( '3.1.0-rc.4' === $header_match[1], 'La préversion doit être identifiée comme 3.1.0-rc.4.' );
+$assert( false !== strpos( (string) $wporg_readme, 'Stable tag: 3.1.0-rc.4' ), 'Le readme WordPress doit annoncer la version candidate correcte.' );
 $assert( false !== strpos( (string) $changelog, '## 3.1.0' ), 'Le journal doit documenter la candidate 3.1.0.' );
 $rc3_notes = (string) file_get_contents( __DIR__ . '/../docs/RELEASE-3.1.0-rc.3.md' );
+$rc4_notes = (string) file_get_contents( __DIR__ . '/../docs/RELEASE-3.1.0-rc.4.md' );
+$assert( false !== strpos( $rc4_notes, 'PRIV-02' ) && false !== strpos( $rc4_notes, '3.0.2' ), 'Les notes RC4 doivent documenter la confidentialité et la base stable.' );
 $assert( false !== strpos( $rc3_notes, '3.1.0-rc.3' ), 'La RC3 doit disposer de notes de qualification distinctes de la RC2 publiée.' );
 foreach ( array( 'ci-wordpress-migration.sh', 'ci-wordpress-multisite.sh' ) as $script ) {
 	$script_source = (string) file_get_contents( __DIR__ . '/' . $script );

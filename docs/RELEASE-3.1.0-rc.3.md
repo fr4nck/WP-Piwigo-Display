@@ -1,6 +1,6 @@
-# Piwigo Display 3.1.0-rc.3 — notes de candidate (non publiée)
+# Piwigo Display 3.1.0-rc.3 — notes de préversion publiée
 
-**Statut au 17 novembre 2026 : en qualification, aucune release GitHub ni tag RC3 créé.** La dernière stable publiée est `v3.0.1` (13 novembre 2026). Les préversions `v3.1.0-rc.1` et `v3.1.0-rc.2` demeurent immuables.
+**Historique :** qualifiée le 17 novembre 2026, puis publiée en préversion GitHub le 7 décembre 2026 sous `v3.1.0-rc.3`. La stable publiée est désormais `v3.0.2` (23 novembre 2026). Les tags et ZIP des RC1, RC2 et RC3 restent immuables.
 
 ## Correctifs depuis RC2
 
@@ -26,4 +26,4 @@ Ces preuves ne suffisent pas à elles seules pour qualifier le nouveau paquet po
 5. Vérifier la sauvegarde/restauration du site cible avant installation **en place**. Ne jamais désinstaller la 3.0.1 pour migrer ni effacer les options.
 6. Obtenir un **GO explicite et distinct pour créer le tag et publier une éventuelle RC3** ; le choix du slug WordPress.org nécessite encore une approbation propre.
 
-**Verdict actuel : NO-GO publication.** Les workflows de vérification produisent uniquement des artefacts éphémères et des comptes rendus.
+**Verdict historique du 17 novembre : NO-GO provisoire.** La qualification du paquet exact s'est ensuite terminée en PASS ; la RC3 a été publiée le 7 décembre 2026.

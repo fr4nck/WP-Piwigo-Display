@@ -86,6 +86,12 @@
         return request;
     }
 
+    function privacyStatus(album) {
+        if (!album || album.serviceAccount !== true) return 'public';
+        return album.privacyStatus === 'public' || album.privacyStatus === 'private'
+            ? album.privacyStatus : 'unknown';
+    }
+
     function selectedAlbumId(value, albums) {
         var entered = String(value || '').trim();
         if (/^[0-9]+$/.test(entered)) return entered;
@@ -130,11 +136,15 @@
         var selectedState = useState(String(props.value || ''));
         var selectedId = selectedState[0];
         var setSelectedId = selectedState[1];
+        var consentState = useState('');
+        var pendingPrivateId = consentState[0];
+        var setPendingPrivateId = consentState[1];
         var latestRequest = element.useRef(0);
 
         // Undo/redo and manual edits can update albumId outside this picker.
         useEffect(function () {
             setSelectedId(String(props.value || ''));
+            setPendingPrivateId('');
         }, [props.value]);
 
         // One block's refresh must update every mounted picker. The shared
@@ -146,6 +156,7 @@
                 // A newer refresh in another block supersedes this picker's
                 // pending request, spinner and previously displayed errors.
                 latestRequest.current += 1;
+                setPendingPrivateId('');
                 setAlbums(items);
                 setLoading(false);
                 setError('');
@@ -161,6 +172,7 @@
         }, []);
 
         function requestAlbums(forceReload) {
+            setPendingPrivateId('');
             var requestId = ++latestRequest.current;
             setLoading(true);
             setError('');
@@ -180,6 +192,7 @@
                 latestRequest.current += 1;
                 setLoading(false);
                 setError('');
+                setPendingPrivateId('');
                 setOpen(false);
                 return;
             }
@@ -246,6 +259,7 @@
                 help: __('Identifiant, nom ou chemin. La saisie manuelle reste disponible.', 'wp-piwigo-display'),
                 onChange: function (value) {
                     setSelectedId(String(value || ''));
+                    setPendingPrivateId('');
                     props.onChange(value);
                 }
             }),
@@ -286,6 +300,7 @@
                     var hasChildren = !!(childrenByParent[id] && childrenByParent[id].length);
                     var isExpanded = query ? true : !!expanded[id];
                     var isSelected = selectedAlbumId(selectedId, albums) === id;
+                    var privacy = privacyStatus(album);
 
                     return createElement('div', {
                         key: id,
@@ -328,11 +343,39 @@
                         variant: 'secondary',
                         size: 'small',
                         'aria-label': __('Choisir cet album', 'wp-piwigo-display') + ' : ' + album.name,
+                        disabled: privacy === 'unknown',
                         onClick: function () {
+                            if (privacy === 'private') {
+                                setPendingPrivateId(id);
+                                return;
+                            }
+                            if (privacy !== 'public') return;
+                            setPendingPrivateId('');
                             setSelectedId(id);
                             props.onChange(id);
                         }
-                    }, __('Valider', 'wp-piwigo-display')));
+                    }, __('Valider', 'wp-piwigo-display')),
+                    privacy === 'private' && pendingPrivateId === id ? createElement('div', {
+                        role: 'alert',
+                        style: { gridColumn: '1 / -1', padding: '10px', borderLeft: '4px solid #dba617', background: '#fff8df' }
+                    },
+                    createElement('p', null, __('Cet album est privé dans Piwigo. Sa sélection peut rendre ses images visibles sur une page WordPress publique. Confirmer ?', 'wp-piwigo-display')),
+                    createElement(Button, {
+                        variant: 'primary',
+                        onClick: function () {
+                            setPendingPrivateId('');
+                            setSelectedId(id);
+                            props.onChange(id);
+                        }
+                    }, __('Confirmer la sélection de cet album privé', 'wp-piwigo-display')),
+                    createElement(Button, {
+                        variant: 'tertiary',
+                        onClick: function () { setPendingPrivateId(''); }
+                    }, __('Annuler', 'wp-piwigo-display'))) : null,
+                    privacy === 'unknown' ? createElement('p', {
+                        role: 'alert',
+                        style: { gridColumn: '1 / -1', margin: 0 }
+                    }, __('Impossible de vérifier si cet album est public. Validation depuis la liste bloquée ; la saisie manuelle de son ID reste disponible.', 'wp-piwigo-display')) : null);
                 }) : createElement('p', { style: { padding: '12px', margin: 0 } }, __('Aucun album trouvé.', 'wp-piwigo-display'))));
             }
         }

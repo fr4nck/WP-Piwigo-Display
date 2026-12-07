@@ -8,6 +8,7 @@ const code = fs.readFileSync(__dirname + '/../blocks/piwigo/gutenberg-parity.js'
 
 function fixture(responses) {
     let registered, slots = [], cursor = 0, calls = 0;
+    const changes = [];
     const createElement = (type, props, ...children) => ({ type, props: props || {}, children });
     const components = {};
     for (const name of ['PanelBody', 'SelectControl', 'TextControl', 'Button', 'Spinner', 'Notice']) components[name] = name;
@@ -45,7 +46,7 @@ function fixture(responses) {
         if (Array.isArray(node)) return node.flatMap(flatten);
         return [node, ...node.children.flatMap(flatten)];
     }
-    const wrapper = registered('BlockEdit')({ name: 'wp-piwigo-display/gallery', attributes: {}, setAttributes() {} });
+    const wrapper = registered('BlockEdit')({ name: 'wp-piwigo-display/gallery', attributes: {}, setAttributes(data) { changes.push(data); } });
     const picker = flatten(wrapper).find(node => typeof node.type === 'function' && node.type.name === 'AlbumPicker');
     function render() { cursor = 0; return flatten(picker.type(picker.props)); }
     return {
@@ -62,6 +63,14 @@ function fixture(responses) {
         },
         state: () => slots,
         calls: () => calls,
+        changes: () => changes,
+        albumButton: (id, label) => {
+            const row = render().find(node => node.props.role === 'treeitem' && String(node.props.key) === String(id));
+            assert.ok(row, 'Expected album #' + id);
+            const button = flatten(row).find(node => node.type === 'Button' && node.children[0] === label);
+            assert.ok(button, 'Expected album action: ' + label);
+            return button;
+        },
         render
     };
 }
@@ -187,5 +196,29 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
     assert.equal(rows[0].props['aria-selected'], false);
     assert.equal(rows[1].props['aria-selected'], true, 'Explicit numeric IDs are unambiguous.');
 
-    console.log('Gutenberg : erreurs, nouvelle tentative, actualisation et reprise : PASS.');
+    const privatePick = fixture([
+        response(true, { success: true, data: { albums: [
+            { id: 501, name: 'Public', depth: 0, serviceAccount: true, privacyStatus: 'public' },
+            { id: 502, name: 'Privé', depth: 0, serviceAccount: true, privacyStatus: 'private' },
+            { id: 503, name: 'Inconnu', depth: 0, serviceAccount: true, privacyStatus: 'unknown' },
+            { id: 504, name: 'Absent', depth: 0, serviceAccount: true }
+        ] } })
+    ]);
+    privatePick.toggle(); await flush();
+    privatePick.albumButton(502, 'Valider').props.onClick();
+    assert.equal(privatePick.changes().length, 0, 'Private selection must not commit before consent.');
+    privatePick.albumButton(502, 'Annuler').props.onClick();
+    assert.equal(privatePick.changes().length, 0, 'Cancel must not commit the private ID.');
+    privatePick.albumButton(502, 'Valider').props.onClick();
+    privatePick.albumButton(502, 'Confirmer la sélection de cet album privé').props.onClick();
+    assert.equal(privatePick.changes()[0].albumId, '502', 'Explicit private consent must commit selected ID.');
+    assert.equal(privatePick.albumButton(503, 'Valider').props.disabled, true, 'Unknown privacy must block picker selection.');
+    assert.equal(privatePick.albumButton(504, 'Valider').props.disabled, true, 'Missing status must fail closed.');
+    privatePick.albumButton(501, 'Valider').props.onClick();
+    assert.equal(privatePick.changes()[1].albumId, '501', 'Public album selection must remain one click.');
+    const manual = privatePick.render().find(node => node.type === 'TextControl' && node.props.label === 'Album');
+    manual.props.onChange('504');
+    assert.equal(privatePick.changes()[2].albumId, '504', 'Explicit numeric manual entry must remain supported.');
+
+    console.log('Gutenberg : erreurs, actualisation, confidentialité et reprise : PASS.');
 })().catch(error => { console.error(error); process.exitCode = 1; });

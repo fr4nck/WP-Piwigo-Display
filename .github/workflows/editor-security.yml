@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - 'integration/3.1.0-rc3-audit-combined-20261116'
+      - 'audit/3.1.0-rc4-priv02-20261207'
       - 'maintenance/3.0.1-s01-base-20261116'
     paths:
       - '.github/workflows/editor-security.yml'

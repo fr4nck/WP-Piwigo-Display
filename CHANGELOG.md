@@ -1,6 +1,14 @@
 # Journal des versions
 
-## 3.1.0-rc.3 — candidate en qualification (17 novembre 2026, non publiée)
+## 3.1.0-rc.4 — candidate PRIV-02 en qualification (7 décembre 2026, non publiée)
+
+- Indication de confidentialité par album selon le catalogue accessible sans authentification Piwigo, distinct de celui du compte de service.
+- Confirmation explicite supplémentaire pour sélectionner un album privé dans Gutenberg et dans le sélecteur classique.
+- Blocage de la sélection visuelle lorsque la confidentialité ne peut pas être vérifiée ; saisie manuelle d'un identifiant numérique conservée.
+- Tests ciblés sur les albums publics, privés, inconnus, l'annulation, la confirmation et la sélection manuelle.
+- Intégration de la migration depuis la stable publique 3.0.2 ; la RC3 publiée reste inchangée.
+
+## 3.1.0-rc.3 — préversion publiée sur GitHub le 7 décembre 2026 (candidate qualifiée le 17 novembre 2026)
 
 - Échec fermé sur noms d'albums Piwigo homonymes public/privé : sélection déterministe uniquement par identifiant, chemin ou permalien sans ambiguïté ; aucun chargement d'image sur nom ambigu.
 - Refus HTTP 403 d'un nonce de sélecteur expiré avant tout accès Piwigo, avec indication de sauvegarder puis recharger l'éditeur et récupération de la sélection.
