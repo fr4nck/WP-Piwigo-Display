@@ -1,0 +1,143 @@
+name: Publish verified Piwigo Display 3.1.0 RC3 prerelease (one shot)
+
+on:
+  push:
+    branches:
+      - release/publish-v3.1.0-rc.3-once-20261207
+    paths:
+      - .github/workflows/release-v3.1.0-rc.3-once.yml
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: publish-piwigo-v3.1.0-rc.3-once
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Publish immutable prerelease RC3 from validated CI artifact
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout isolated publisher branch
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Verify branch, approved commit, version, and sole workflow change
+        shell: bash
+        env:
+          APPROVED_SHA: a6af5b6e752e879a6a5972fb3cd3ab8291841614
+        run: |
+          set -Eeuo pipefail
+          test "$GITHUB_REF" = 'refs/heads/release/publish-v3.1.0-rc.3-once-20261207'
+          test "$(git rev-parse HEAD^)" = "$APPROVED_SHA"
+          test "$(git diff --name-only "$APPROVED_SHA" "$GITHUB_SHA")" = '.github/workflows/release-v3.1.0-rc.3-once.yml'
+          test "$(git show "$APPROVED_SHA":wp-piwigo-display.php | sed -n 's/^ \* Version: //p' | head -n 1)" = '3.1.0-rc.3'
+          echo "PUBLISH_SOURCE_PIN=PASS $APPROVED_SHA"
+
+      - name: Download exact qualified RC3 artifact
+        uses: actions/download-artifact@v4
+        with:
+          run-id: 44090613620
+          repository: fr4nck/WP-Piwigo-Display
+          github-token: ${{ github.token }}
+          name: piwigo-display-3.1.0-rc.3-a6af5b6e752e879a6a5972fb3cd3ab8291841614
+          path: release-input
+
+      - name: Validate artifact archive and provenance before GitHub writes
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          cd release-input
+          test -f piwigo-display-3.1.0-rc.3.zip
+          test -f display4piwigo-wporg-3.1.0-rc.3-candidate.zip
+          test -f SHA256SUMS
+          test -f PROVENANCE.txt
+          sha256sum --check SHA256SUMS
+          echo '47cb0271bdd809e979c5181219a5e5cacd73d237b814e76a89885253e6dd4739  piwigo-display-3.1.0-rc.3.zip' | sha256sum --check
+          grep -Fxq 'Checkout commit: a6af5b6e752e879a6a5972fb3cd3ab8291841614' PROVENANCE.txt
+          grep -Fxq 'Version: 3.1.0-rc.3' PROVENANCE.txt
+          unzip -tq piwigo-display-3.1.0-rc.3.zip
+          test "$(unzip -Z1 piwigo-display-3.1.0-rc.3.zip | cut -d/ -f1 | sort -u)" = 'wp-piwigo-display'
+          unzip -p piwigo-display-3.1.0-rc.3.zip wp-piwigo-display/wp-piwigo-display.php | grep -Fxq ' * Version: 3.1.0-rc.3'
+          unzip -p piwigo-display-3.1.0-rc.3.zip wp-piwigo-display/wp-piwigo-display.php | grep -Fq "define( 'WPD_VERSION', '3.1.0-rc.3' );"
+          unzip -p piwigo-display-3.1.0-rc.3.zip wp-piwigo-display/wp-piwigo-display.php | grep -Fq ' * Update URI: https://github.com/fr4nck/WP-Piwigo-Display'
+          unzip -p piwigo-display-3.1.0-rc.3.zip wp-piwigo-display/blocks/piwigo/block.json | grep -Fq '"version": "3.1.0-rc.3"'
+          unzip -p piwigo-display-3.1.0-rc.3.zip wp-piwigo-display/readme.txt | grep -Fq 'Stable tag: 3.1.0-rc.3'
+          if unzip -Z1 piwigo-display-3.1.0-rc.3.zip | grep -Eq '^wp-piwigo-display/(\.github|tests|vendor|node_modules)/|(^|/)\.git/|\.zip$'; then
+            echo 'Unwanted content in release ZIP' >&2
+            exit 1
+          fi
+          awk '$2 == "piwigo-display-3.1.0-rc.3.zip" {print; n++} END {if (n != 1) exit 1}' SHA256SUMS > RELEASE-SHA256SUMS
+          sha256sum --check RELEASE-SHA256SUMS
+          echo 'RELEASE_ARTIFACT_VERIFY=PASS'
+
+      - name: Confirm successful qualification and absent release and tag
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          for run_id in 44090613620 44090613616; do
+            test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id" --jq .head_sha)" = 'a6af5b6e752e879a6a5972fb3cd3ab8291841614'
+            test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id" --jq .conclusion)" = 'success'
+          done
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v3.1.0-rc.3" >/dev/null 2>&1; then
+            echo 'Tag v3.1.0-rc.3 exists: refusing overwrite' >&2
+            exit 1
+          fi
+          if gh release view v3.1.0-rc.3 >/dev/null 2>&1; then
+            echo 'Release v3.1.0-rc.3 exists: refusing overwrite' >&2
+            exit 1
+          fi
+          echo 'PRERELEASE_PRECHECK=PASS'
+
+      - name: Create annotated tag and publish prerelease, never latest stable
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: a6af5b6e752e879a6a5972fb3cd3ab8291841614
+        run: |
+          set -Eeuo pipefail
+          cat > release-input/RELEASE-NOTES.md <<'NOTES'
+          ## Piwigo Display 3.1.0-rc.3 — préversion de test
+
+          Cette version est une **Release Candidate**, destinée aux essais et à la préproduction. La version **3.0.2 reste la stable**.
+
+          ### Changements de la série 3.1
+          - Modes Justified, Collage et Texte-photo, formes et masques SVG, et navigation facultative vers Piwigo.
+          - Améliorations du sélecteur Gutenberg/Classic, notamment le rafraîchissement, les blocs multiples et les sessions expirées.
+          - Rejet des noms d'albums publics/privés ambigus, traitement Unicode conservateur et renforcement de la gestion du cache et des réponses API.
+          - Compatibilité de rendu vérifiée sur Piwigo 16.2 et 16.4.
+
+          ### Validation
+          - Qualité, ZIP et migrations WordPress mono/multisite : CI réussie.
+          - Intégration navigateur Piwigo 16.2/16.4 : 2/2 réussis.
+          - Archive produite et identifiée par le commit exact a6af5b6e752e879a6a5972fb3cd3ab8291841614.
+
+          **Limites :** la confirmation visuelle des albums privés PRIV-02 n'est pas incluse ; elle est réservée à une RC ultérieure. Le cas OpenStreetMap initial de l'issue #97 reste à confirmer sur l'installation concernée.
+
+          Ce paquet est destiné à GitHub. Le paquet WordPress.org reste un artefact de vérification non publié.
+          NOTES
+          tag_object="$(gh api -X POST "repos/$GITHUB_REPOSITORY/git/tags" \
+            -f tag=v3.1.0-rc.3 \
+            -f message="Piwigo Display 3.1.0-rc.3 - verified $SOURCE_SHA" \
+            -f object="$SOURCE_SHA" -f type=commit --jq .sha)"
+          [[ "$tag_object" =~ ^[a-f0-9]{40}$ ]] || exit 1
+          gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" \
+            -f ref=refs/tags/v3.1.0-rc.3 -f sha="$tag_object" >/dev/null
+          gh release create v3.1.0-rc.3 \
+            release-input/piwigo-display-3.1.0-rc.3.zip \
+            release-input/RELEASE-SHA256SUMS \
+            release-input/PROVENANCE.txt \
+            --verify-tag --prerelease \
+            --title 'Piwigo Display 3.1.0-rc.3 (préversion)' \
+            --notes-file release-input/RELEASE-NOTES.md
+          test "$(gh release view v3.1.0-rc.3 --json isDraft --jq .isDraft)" = 'false'
+          test "$(gh release view v3.1.0-rc.3 --json isPrerelease --jq .isPrerelease)" = 'true'
+          echo 'RELEASE_RC3_PRERELEASE_PUBLISHED=PASS'
+          gh release view v3.1.0-rc.3 --json url,tagName,isDraft,isPrerelease,assets
